@@ -1,122 +1,151 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+
+import { useState } from "react";
+import "./App.css";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [organization, setOrganization] = useState("");
+  const [location, setLocation] = useState("");
+  const [item, setItem] = useState("Blankets");
+  const [quantity, setQuantity] = useState("");
+  const [urgency, setUrgency] = useState("Medium");
+
+  const [requests, setRequests] = useState([]);
+
+  function handleSubmit(e) {
+    e.preventDefault();
+
+    const newRequest = {
+      id: Date.now(),
+      organization: organization,
+      location: location,
+      item: item,
+      quantity: Number(quantity),
+      urgency: urgency
+    };
+
+    setRequests([...requests, newRequest]);
+
+    setOrganization("");
+    setLocation("");
+    setItem("Blankets");
+    setQuantity("");
+    setUrgency("Medium");
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+    <div className="app">
+
+      <header className="header">
+        <h1>Blanket Run ❄️</h1>
+        <p>Winter Relief Coordination Platform</p>
+      </header>
+
+      <main className="container">
+
+        <section className="form-section">
+          <h2>Submit Winter Relief Request</h2>
+          <p className="description">
+            Help us identify communities that need winter supplies.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
+          <form onSubmit={handleSubmit}>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+            <label>Organization Name</label>
+            <input
+              type="text"
+              placeholder="Enter NGO name"
+              value={organization}
+              onChange={(e) => setOrganization(e.target.value)}
+              required
+            />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+            <label>Location</label>
+            <input
+              type="text"
+              placeholder="Enter village or city"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              required
+            />
+
+            <label>Required Item</label>
+            <select
+              value={item}
+              onChange={(e) => setItem(e.target.value)}
+            >
+              <option>Blankets</option>
+              <option>Jackets</option>
+              <option>Sweaters</option>
+              <option>Winter Clothes</option>
+            </select>
+
+            <label>Required Quantity</label>
+            <input
+              type="number"
+              min="1"
+              placeholder="Enter quantity"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              required
+            />
+
+            <label>Urgency</label>
+            <select
+              value={urgency}
+              onChange={(e) => setUrgency(e.target.value)}
+            >
+              <option>Low</option>
+              <option>Medium</option>
+              <option>High</option>
+            </select>
+
+            <button type="submit">
+              Submit Request
+            </button>
+
+          </form>
+        </section>
+
+        <section className="requests-section">
+          <h2>Winter Relief Requests</h2>
+
+          <div className="request-count">
+            Total Requests: {requests.length}
+          </div>
+
+          {requests.length === 0 ? (
+            <p className="empty">
+              No requests submitted yet.
+            </p>
+          ) : (
+
+            requests.map((request) => (
+              <div className="request-card" key={request.id}>
+
+                <h3>{request.organization}</h3>
+
+                <p>Location: {request.location}</p>
+                <p>Item: {request.item}</p>
+                <p>Quantity: {request.quantity}</p>
+
+                <p>
+                  Urgency:
+                  <span className={`urgency ${request.urgency.toLowerCase()}`}>
+                    {request.urgency}
+                  </span>
+                </p>
+
+              </div>
+            ))
+
+          )}
+
+        </section>
+
+      </main>
+
+    </div>
+  );
 }
 
-export default App
+export default App;
