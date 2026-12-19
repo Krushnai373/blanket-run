@@ -14,6 +14,12 @@ const ALLOCATION_API_URL =
 const DELIVERY_API_URL =
   "https://rvbt2o5yrg.execute-api.eu-north-1.amazonaws.com/prod/deliveries";
 
+const DELIVERY_STATUS_API_URL =
+  "https://rvbt2o5yrg.execute-api.eu-north-1.amazonaws.com/prod/delivery-status";
+
+const LIST_DELIVERIES_API_URL =
+  "https://rvbt2o5yrg.execute-api.eu-north-1.amazonaws.com/prod/deliveries";
+
 
 function calculateDonationMatches(requests, donations) {
   const remainingDonations = donations.map((donation) => ({
@@ -149,8 +155,19 @@ const [selectedRequestId, setSelectedRequestId] = useState("");
 const [deliveryLoading, setDeliveryLoading] = useState(false);
 const [deliverySuccess, setDeliverySuccess] = useState("");
 const [deliveryError, setDeliveryError] = useState("");
+const [trackingDeliveryId, setTrackingDeliveryId] = useState("");
+const [trackingStatus, setTrackingStatus] = useState("Picked Up");
+const [trackingLoading, setTrackingLoading] = useState(false);
+const [trackingMessage, setTrackingMessage] = useState("");
+const [deliveries, setDeliveries] = useState([]);
+const [deliveriesLoading, setDeliveriesLoading] = useState(false);
+const [deliveriesError, setDeliveriesError] = useState("");
+const [proofDeliveryId, setProofDeliveryId] = useState("");
+const [proofNote, setProofNote] = useState("");
+const [proofLoading, setProofLoading] = useState(false);
+const [proofMessage, setProofMessage] = useState("");
 
-  const matchingResults = calculateDonationMatches(
+const matchingResults = calculateDonationMatches(
   requests,
   donationRecords
 );
@@ -178,9 +195,10 @@ const [deliveryError, setDeliveryError] = useState("");
   }
 
   // Load NGO Requests When Website Opens
-  useEffect(() => {
-    fetchRequests();
-  }, []);
+useEffect(() => {
+  fetchRequests();
+  fetchDeliveries();
+}, []);
 
   // Fetch Donations from AWS
   async function fetchDonations() {
@@ -274,6 +292,137 @@ const [deliveryError, setDeliveryError] = useState("");
   }
 
 
+async function fetchDeliveries() {
+  setDeliveriesLoading(true);
+  setDeliveriesError("");
+
+  try {
+    const response = await fetch(LIST_DELIVERIES_API_URL);
+
+    const result = await response.json();
+
+    let data = result;
+
+    if (typeof result.body === "string") {
+      data = JSON.parse(result.body);
+    } else if (result.body) {
+      data = result.body;
+    }
+
+    if (!response.ok || (result.statusCode && result.statusCode >= 400)) {
+      throw new Error(data.message || "Unable to fetch deliveries.");
+    }
+
+    setDeliveries(data.deliveries || []);
+
+  } catch (error) {
+    console.error("Fetch deliveries error:", error);
+    setDeliveriesError(error.message || "Unable to load deliveries.");
+  } finally {
+    setDeliveriesLoading(false);
+  }
+}
+
+async function handleTrackingSubmit(e) {
+  e.preventDefault();
+
+  if (!trackingDeliveryId.trim()) {
+    setTrackingMessage("Please enter a Delivery ID.");
+    return;
+  }
+
+  setTrackingLoading(true);
+  setTrackingMessage("");
+
+  try {
+    const response = await fetch(DELIVERY_STATUS_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        deliveryId: trackingDeliveryId.trim(),
+        status: trackingStatus
+      })
+    });
+
+    const rawResult = await response.json();
+
+    let result = rawResult;
+
+    if (typeof rawResult.body === "string") {
+      result = JSON.parse(rawResult.body);
+    } else if (rawResult.body) {
+      result = rawResult.body;
+    }
+
+    if (!response.ok || (rawResult.statusCode && rawResult.statusCode >= 400)) {
+      throw new Error(result.message || "Unable to update delivery status.");
+    }
+
+    setTrackingMessage(
+      `Success! Delivery status updated to ${trackingStatus}.`
+    );
+
+    setTrackingDeliveryId("");
+
+    // Refresh the delivery dashboard after status update
+    await fetchDeliveries();
+
+  } catch (error) {
+    console.error("Tracking update error:", error);
+    setTrackingMessage(error.message || "Unable to update delivery status.");
+  } finally {
+    setTrackingLoading(false);
+  }
+}
+
+
+  // Submit delivery proof after a delivery is marked Delivered
+  async function handleProofSubmit(e) {
+    e.preventDefault();
+
+    setProofLoading(true);
+    setProofMessage("");
+
+    try {
+      const response = await fetch(DELIVERY_STATUS_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          deliveryId: proofDeliveryId.trim(),
+          proofNote: proofNote.trim()
+        })
+      });
+
+      const rawResult = await response.json();
+      let result = rawResult;
+
+      if (typeof rawResult.body === "string") {
+        result = JSON.parse(rawResult.body);
+      } else if (rawResult.body) {
+        result = rawResult.body;
+      }
+
+      if (!response.ok || (rawResult.statusCode && rawResult.statusCode >= 400)) {
+        throw new Error(result.message || "Proof submission failed.");
+      }
+
+      setProofMessage("Delivery proof submitted successfully! ✅");
+      setProofDeliveryId("");
+      setProofNote("");
+
+      await fetchDeliveries();
+    } catch (error) {
+      console.error("Proof submission error:", error);
+      setProofMessage(error.message || "Unable to submit delivery proof.");
+    } finally {
+      setProofLoading(false);
+    }
+  }
+
   // Create Volunteer Delivery Assignment
   async function handleDeliverySubmit(e) {
     e.preventDefault();
@@ -321,6 +470,9 @@ const [deliveryError, setDeliveryError] = useState("");
       setVolunteerName("");
       setVolunteerPhone("");
       setSelectedRequestId("");
+
+      // Refresh the delivery dashboard after successful assignment
+      await fetchDeliveries();
 
     } catch (err) {
       console.error("Delivery assignment error:", err);
@@ -524,6 +676,81 @@ const [deliveryError, setDeliveryError] = useState("");
     )}
   </form>
 </section>
+
+
+{/* DELIVERY TRACKING SECTION */}
+
+<section className="form-section">
+  <h2>🚚 Delivery Tracking</h2>
+  <p>Update the progress of an assigned winter relief delivery.</p>
+
+  <form onSubmit={handleTrackingSubmit}>
+    <label>Delivery ID</label>
+    <input
+      type="text"
+      value={trackingDeliveryId}
+      onChange={(e) => setTrackingDeliveryId(e.target.value)}
+      placeholder="Enter Delivery ID"
+      required
+    />
+
+    <label>Update Delivery Status</label>
+    <select
+      value={trackingStatus}
+      onChange={(e) => setTrackingStatus(e.target.value)}
+    >
+      <option value="Picked Up">Picked Up</option>
+      <option value="Delivered">Delivered</option>
+    </select>
+
+    <button type="submit" disabled={trackingLoading}>
+      {trackingLoading ? "Updating..." : "Update Delivery Status"}
+    </button>
+
+    {trackingMessage && (
+      <p>{trackingMessage}</p>
+    )}
+  </form>
+</section>
+
+
+
+        {/* DELIVERY PROOF SUBMISSION */}
+
+        <section className="form-section">
+          <h2>📸 Submit Delivery Proof</h2>
+          <p className="description">
+            Submit a short confirmation note after the delivery is marked Delivered.
+          </p>
+
+          <form onSubmit={handleProofSubmit}>
+            <label>Delivery ID</label>
+            <input
+              type="text"
+              value={proofDeliveryId}
+              onChange={(e) => setProofDeliveryId(e.target.value)}
+              placeholder="Enter delivered Delivery ID"
+              required
+            />
+
+            <label>Delivery Proof Note</label>
+            <textarea
+              value={proofNote}
+              onChange={(e) => setProofNote(e.target.value)}
+              placeholder="Describe where and to whom the supplies were delivered."
+              rows="4"
+              minLength="5"
+              maxLength="500"
+              required
+            />
+
+            <button type="submit" disabled={proofLoading}>
+              {proofLoading ? "Submitting Proof..." : "Submit Delivery Proof"}
+            </button>
+
+            {proofMessage && <p>{proofMessage}</p>}
+          </form>
+        </section>
 
         {/* NGO REQUEST FORM */}
 
@@ -778,6 +1005,53 @@ const [deliveryError, setDeliveryError] = useState("");
     Note: These are provisional matching estimates.
     Supplies are not reserved or confirmed as delivered.
   </p>
+</section>
+
+
+{/* VOLUNTEER DELIVERY DASHBOARD */}
+
+<section className="form-section">
+  <h2>📦 Volunteer Delivery Dashboard</h2>
+
+  <p>Monitor all assigned winter relief deliveries.</p>
+
+  <button
+    type="button"
+    onClick={fetchDeliveries}
+    disabled={deliveriesLoading}
+  >
+    {deliveriesLoading ? "Loading..." : "Refresh Deliveries"}
+  </button>
+
+  {deliveriesError && (
+    <p style={{ color: "red" }}>{deliveriesError}</p>
+  )}
+
+  {deliveriesLoading && <p>Loading delivery records...</p>}
+
+  {!deliveriesLoading && deliveries.length === 0 && (
+    <p>No delivery records found.</p>
+  )}
+
+  {deliveries.map((delivery) => (
+    <div
+      key={delivery.deliveryId}
+      className="dashboard-card"
+    >
+      <h3>{delivery.organization}</h3>
+
+      <p><strong>Volunteer:</strong> {delivery.volunteerName}</p>
+      <p><strong>Phone:</strong> {delivery.volunteerPhone}</p>
+      <p><strong>Location:</strong> {delivery.location}</p>
+      <p><strong>Item:</strong> {delivery.item}</p>
+      <p><strong>Quantity:</strong> {delivery.quantity}</p>
+      <p><strong>Delivery ID:</strong> {delivery.deliveryId}</p>
+
+      <p>
+        <strong>Status:</strong> {delivery.status}
+      </p>
+    </div>
+  ))}
 </section>
 
         {/* NGO REQUEST DASHBOARD */}
